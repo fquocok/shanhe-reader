@@ -1,7 +1,7 @@
 {
   "name": "山河武俠",
   "short_name": "山河武俠",
-  "description": "Yuki 著，武俠喜劇連載。",
+  "description": "書架：《山河武俠》與《九聖數紀元》。",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

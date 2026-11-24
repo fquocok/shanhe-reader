@@ -1,5 +1,5 @@
 /* 離線讀已看過的章節；上網時優先取新檔。 */
-var CACHE = "shanhe-v3";
+var CACHE = "shanhe-v4";
 
 self.addEventListener("install", function (event) {
   event.waitUntil(
@@ -17,7 +17,15 @@ self.addEventListener("install", function (event) {
         "./icons/icon-192.png",
         "./icons/icon-512.png",
         "./icons/apple-touch-icon.png",
-      ]);
+      ]).then(function () {
+        return Promise.all([
+          "./steampunk.html",
+          "./steampunk-chapter.html",
+          "./data/steampunk/chapters.json"
+        ].map(function (u) {
+          return cache.add(u).catch(function () {});
+        }));
+      });
     }).then(function () {
       return self.skipWaiting();
     })
@@ -58,8 +66,14 @@ self.addEventListener("fetch", function (event) {
       .catch(function () {
         return caches.match(req).then(function (cached) {
           if (cached) return cached;
+          if (url.pathname.endsWith("/steampunk-chapter.html") || url.pathname.endsWith("steampunk-chapter.html")) {
+            return caches.match("./steampunk-chapter.html");
+          }
           if (url.pathname.endsWith("/chapter.html") || url.pathname.endsWith("chapter.html")) {
             return caches.match("./chapter.html");
+          }
+          if (url.pathname.endsWith("/steampunk.html") || url.pathname.endsWith("steampunk.html")) {
+            return caches.match("./steampunk.html");
           }
           if (url.pathname.endsWith("/") || url.pathname.endsWith("index.html")) {
             return caches.match("./index.html");

@@ -1,4 +1,4 @@
-/* 《山河武俠》閱讀器 */
+/* 書架閱讀器 */
 (function () {
   "use strict";
 
@@ -26,6 +26,18 @@
     try {
       localStorage.setItem(k, v);
     } catch (e) {}
+  }
+
+  function bookConfig() {
+    var d = (document.body && document.body.dataset) || {};
+    return {
+      title: d.bookTitle || "山河武俠",
+      progressKey: d.progressKey || KEY.progress,
+      index: d.index || "./data/chapters.json",
+      chapterPrefix: d.chapterPrefix || "./data/ch",
+      chapterPage: d.chapterPage || "./chapter.html",
+      tocPage: d.tocPage || "./toc.html",
+    };
   }
 
   function getTheme() {
@@ -66,9 +78,9 @@
     return r;
   }
 
-  function persistProgress(p) {
+  function persistProgress(p, key) {
     safeSet(
-      KEY.progress,
+      key || KEY.progress,
       JSON.stringify({
         n: p.n,
         ratio: clampRatio(p.ratio),
@@ -80,9 +92,10 @@
     );
   }
 
-  function loadProgress() {
+  function loadProgress(key) {
+    key = key || KEY.progress;
     try {
-      var raw = safeGet(KEY.progress);
+      var raw = safeGet(key);
       if (!raw) return null;
       var p = JSON.parse(raw);
       if (!p || !parseInt(p.n, 10)) return null;
@@ -93,7 +106,7 @@
         p.read = {};
         for (var i = 1; i < p.n; i++) p.read[String(i)] = 1;
         p.read[String(p.n)] = p.ratio >= READ_DONE ? 1 : p.ratio;
-        persistProgress(p);
+        persistProgress(p, key);
       }
       return p;
     } catch (e) {
@@ -121,8 +134,8 @@
     return Math.round(clampRatio(ratio) * 100);
   }
 
-  function saveProgress(n, title, label) {
-    var prev = loadProgress() || { read: {} };
+  function saveProgress(n, title, label, key) {
+    var prev = loadProgress(key) || { read: {} };
     var ratio = chapterRatio();
     var read = prev.read || {};
     var prevMax = readRatioOf(prev, n);
@@ -136,12 +149,12 @@
       t: Date.now(),
       read: read,
     };
-    persistProgress(data);
+    persistProgress(data, key);
     return data;
   }
 
-  function markChapterFinished(n, title, label) {
-    var prev = loadProgress() || { read: {} };
+  function markChapterFinished(n, title, label, key) {
+    var prev = loadProgress(key) || { read: {} };
     var read = prev.read || {};
     read[String(n)] = 1;
     persistProgress({
@@ -151,7 +164,7 @@
       label: label || prev.label || "",
       t: Date.now(),
       read: read,
-    });
+    }, key);
   }
 
   function updateChapterProgressUI(n, total, ratio) {
@@ -202,7 +215,8 @@
   }
 
   function initIndex() {
-    var p = loadProgress();
+    var cfg = bookConfig();
+    var p = loadProgress(cfg.progressKey);
     var items = document.querySelectorAll(".batch li[data-n]");
     var total = items.length;
     var finished = 0;
@@ -234,7 +248,7 @@
       var titleEl = $("continue-title");
       if (titleEl) titleEl.textContent = name + "（本章 " + pct(p.ratio) + "%）";
 
-      var href = "./chapter.html?n=" + p.n;
+      var href = cfg.chapterPage + "?n=" + p.n;
       var btn = $("continue-btn");
       if (btn) btn.setAttribute("href", href);
 
@@ -287,25 +301,27 @@
   }
 
   function initChapter() {
+    var cfg = bookConfig();
     var n = chapterQuery();
     var article = $("article");
     var status = $("status");
     var nameEl = $("chapter-name");
+    var tocLink = '<a href="' + escapeHtml(cfg.tocPage) + '">回到目錄</a>';
 
     if (!n) {
       if (status) {
         status.hidden = false;
-        status.innerHTML = "找不到這一章。<br><a href=\"./toc.html\">回到目錄</a>";
+        status.innerHTML = "找不到這一章。<br>" + tocLink;
       }
       return;
     }
 
     Promise.all([
-      fetch("./data/chapters.json").then(function (r) {
+      fetch(cfg.index).then(function (r) {
         if (!r.ok) throw new Error("index");
         return r.json();
       }),
-      fetch("./data/ch" + n + ".json").then(function (r) {
+      fetch(cfg.chapterPrefix + n + ".json").then(function (r) {
         if (!r.ok) throw new Error("missing");
         return r.json();
       }),
@@ -315,7 +331,7 @@
         var ch = pair[1];
         var total = (index.chapters && index.chapters.length) || 0;
         var heading = ch.heading || (ch.label || "") + (ch.title ? "　" + ch.title : "");
-        document.title = heading + " · 山河武俠";
+        document.title = heading + " · " + cfg.title;
         if (nameEl) nameEl.textContent = heading;
         if (article) {
           article.innerHTML = "<h1>" + escapeHtml(heading) + "</h1>" + renderBlocks(ch.blocks);
@@ -330,19 +346,19 @@
         var hasNext = index.chapters.some(function (c) { return c.n === n + 1; });
         [prev, prevBottom].forEach(function (el) {
           if (!el) return;
-          el.setAttribute("href", "./chapter.html?n=" + (n - 1));
+          el.setAttribute("href", cfg.chapterPage + "?n=" + (n - 1));
           setDisabled(el, !hasPrev);
         });
         [next, nextBottom].forEach(function (el) {
           if (!el) return;
-          el.setAttribute("href", "./chapter.html?n=" + (n + 1));
+          el.setAttribute("href", cfg.chapterPage + "?n=" + (n + 1));
           setDisabled(el, !hasNext);
           el.addEventListener("click", function () {
-            markChapterFinished(n, ch.title, ch.label);
+            markChapterFinished(n, ch.title, ch.label, cfg.progressKey);
           });
         });
 
-        var saved = loadProgress();
+        var saved = loadProgress(cfg.progressKey);
         if (saved && saved.n === n && typeof saved.ratio === "number" && saved.ratio > 0) {
           requestAnimationFrame(function () {
             requestAnimationFrame(function () {
@@ -355,7 +371,7 @@
         }
 
         var save = function () {
-          saveProgress(n, ch.title, ch.label);
+          saveProgress(n, ch.title, ch.label, cfg.progressKey);
           updateChapterProgressUI(n, total, chapterRatio());
         };
         save();
@@ -382,18 +398,17 @@
           var tag = (ev.target && ev.target.tagName) || "";
           if (tag === "INPUT" || tag === "TEXTAREA") return;
           if (ev.key === "ArrowLeft" && hasPrev) {
-            location.href = "./chapter.html?n=" + (n - 1);
+            location.href = cfg.chapterPage + "?n=" + (n - 1);
           } else if (ev.key === "ArrowRight" && hasNext) {
-            markChapterFinished(n, ch.title, ch.label);
-            location.href = "./chapter.html?n=" + (n + 1);
+            markChapterFinished(n, ch.title, ch.label, cfg.progressKey);
+            location.href = cfg.chapterPage + "?n=" + (n + 1);
           }
         });
       })
       .catch(function () {
         if (status) {
           status.hidden = false;
-          status.innerHTML =
-            "這一章尚未公開，或讀取失敗。<br><a href=\"./toc.html\">回到目錄</a>";
+          status.innerHTML = "這一章尚未公開，或讀取失敗。<br>" + tocLink;
         }
       });
 
@@ -429,65 +444,67 @@
       });
   }
 
+  function paintBookProgress(book, p, total, resolved) {
+    var card = book.querySelector(".book-progress");
+    if (!card || !p || !p.n) return;
+    var chapterPage = book.getAttribute("data-chapter-page") || "./chapter.html";
+    var label = p.label || (resolved && resolved.label) || "第" + p.n + "章";
+    var title = p.title || (resolved && resolved.title) || "";
+    var name = label + (title ? "　" + title : "");
+    var titleEl = card.querySelector(".continue-title");
+    if (titleEl) titleEl.textContent = name + "（本章 " + pct(p.ratio) + "%）";
+
+    var btn = card.querySelector(".continue-btn");
+    if (btn) btn.setAttribute("href", chapterPage + "?n=" + p.n);
+
+    var finished = 0;
+    if (total > 0) {
+      for (var i = 1; i <= total; i++) {
+        if (isFinished(p, i)) finished += 1;
+      }
+    }
+    var overallRatio = total ? finished / total : 0;
+    if (p.ratio < READ_DONE && p.n >= 1 && p.n <= total) {
+      overallRatio = total ? (finished + p.ratio) / total : 0;
+    }
+    var overallPct = Math.round(overallRatio * 100);
+    var meta = card.querySelector(".overall-meta");
+    if (meta) meta.textContent = "已讀 " + finished + "／共 " + total + " 章";
+    var fill = card.querySelector(".overall-fill");
+    if (fill) fill.style.width = overallPct + "%";
+    var track = card.querySelector(".overall-track");
+    if (track) track.setAttribute("aria-valuenow", String(overallPct));
+    card.hidden = false;
+  }
 
   function initShelf() {
-    var p = loadProgress();
-    var book = document.querySelector('.book[data-book="shanhe"]');
-    var bakedTotal = book ? parseInt(book.getAttribute("data-count"), 10) || 0 : 0;
-    var card = $("shanhe-continue");
-
-    function paint(total, resolved) {
-      if (!card || !p || !p.n) return;
-      var label = p.label || (resolved && resolved.label) || "第" + p.n + "章";
-      var title = p.title || (resolved && resolved.title) || "";
-      var name = label + (title ? "　" + title : "");
-      var titleEl = $("continue-title");
-      if (titleEl) titleEl.textContent = name + "（本章 " + pct(p.ratio) + "%）";
-
-      var btn = $("continue-btn");
-      if (btn) btn.setAttribute("href", "./chapter.html?n=" + p.n);
-
-      var finished = 0;
-      if (total > 0) {
-        for (var i = 1; i <= total; i++) {
-          if (isFinished(p, i)) finished += 1;
-        }
-      }
-      var overallRatio = total ? finished / total : 0;
-      if (p.ratio < READ_DONE && p.n >= 1 && p.n <= total) {
-        overallRatio = total ? (finished + p.ratio) / total : 0;
-      }
-      var overallPct = Math.round(overallRatio * 100);
-      var meta = $("overall-meta");
-      if (meta) meta.textContent = "已讀 " + finished + "／共 " + total + " 章";
-      var fill = $("overall-fill");
-      if (fill) fill.style.width = overallPct + "%";
-      var track = $("overall-track");
-      if (track) track.setAttribute("aria-valuenow", String(overallPct));
-      card.hidden = false;
-    }
-
-    paint(bakedTotal, null);
-
-    fetch("./data/chapters.json")
-      .then(function (r) {
-        if (!r.ok) throw new Error("index");
-        return r.json();
-      })
-      .then(function (index) {
-        var total = (index.chapters && index.chapters.length) || bakedTotal;
-        var resolved = null;
-        if (p && p.n && index.chapters) {
-          for (var i = 0; i < index.chapters.length; i++) {
-            if (index.chapters[i].n === p.n) {
-              resolved = index.chapters[i];
-              break;
+    document.querySelectorAll(".book[data-book]").forEach(function (book) {
+      if (book.classList.contains("is-soon")) return;
+      var key = book.getAttribute("data-progress-key") || KEY.progress;
+      var dataIndex = book.getAttribute("data-index") || "./data/chapters.json";
+      var bakedTotal = parseInt(book.getAttribute("data-count"), 10) || 0;
+      var p = loadProgress(key);
+      paintBookProgress(book, p, bakedTotal, null);
+      fetch(dataIndex)
+        .then(function (r) {
+          if (!r.ok) throw new Error("index");
+          return r.json();
+        })
+        .then(function (index) {
+          var total = (index.chapters && index.chapters.length) || bakedTotal;
+          var resolved = null;
+          if (p && p.n && index.chapters) {
+            for (var i = 0; i < index.chapters.length; i++) {
+              if (index.chapters[i].n === p.n) {
+                resolved = index.chapters[i];
+                break;
+              }
             }
           }
-        }
-        paint(total, resolved);
-      })
-      .catch(function () {});
+          paintBookProgress(book, p, total, resolved);
+        })
+        .catch(function () {});
+    });
 
     var hint = $("homescreen-hint");
     if (hint) {
