@@ -1,5 +1,5 @@
 /* 離線讀已看過的章節；上網時優先取新檔。 */
-var CACHE = "shanhe-v4";
+var CACHE = "shanhe-v5";
 
 self.addEventListener("install", function (event) {
   event.waitUntil(
@@ -21,7 +21,10 @@ self.addEventListener("install", function (event) {
         return Promise.all([
           "./steampunk.html",
           "./steampunk-chapter.html",
-          "./data/steampunk/chapters.json"
+          "./data/steampunk/chapters.json",
+          "./xiyou.html",
+          "./xiyou-chapter.html",
+          "./data/xiyou/chapters.json"
         ].map(function (u) {
           return cache.add(u).catch(function () {});
         }));
@@ -69,11 +72,17 @@ self.addEventListener("fetch", function (event) {
           if (url.pathname.endsWith("/steampunk-chapter.html") || url.pathname.endsWith("steampunk-chapter.html")) {
             return caches.match("./steampunk-chapter.html");
           }
+          if (url.pathname.endsWith("/xiyou-chapter.html") || url.pathname.endsWith("xiyou-chapter.html")) {
+            return caches.match("./xiyou-chapter.html");
+          }
           if (url.pathname.endsWith("/chapter.html") || url.pathname.endsWith("chapter.html")) {
             return caches.match("./chapter.html");
           }
           if (url.pathname.endsWith("/steampunk.html") || url.pathname.endsWith("steampunk.html")) {
             return caches.match("./steampunk.html");
+          }
+          if (url.pathname.endsWith("/xiyou.html") || url.pathname.endsWith("xiyou.html")) {
+            return caches.match("./xiyou.html");
           }
           if (url.pathname.endsWith("/") || url.pathname.endsWith("index.html")) {
             return caches.match("./index.html");

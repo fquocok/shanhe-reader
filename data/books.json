@@ -23,6 +23,18 @@
       "chapter": "./steampunk-chapter.html",
       "data": "./data/steampunk/chapters.json",
       "progressKey": "steampunk.progress"
+    },
+    {
+      "id": "xiyou",
+      "title": "西遊同人",
+      "author": "課金喜樂蒂",
+      "subtitle": "幽默版西遊同人，從穿越開場",
+      "status": "coming_soon",
+      "count": 0,
+      "toc": "./xiyou.html",
+      "chapter": "./xiyou-chapter.html",
+      "data": "./data/xiyou/chapters.json",
+      "progressKey": "xiyou.progress"
     }
   ]
 }
